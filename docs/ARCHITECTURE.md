@@ -22,6 +22,12 @@ kanbanly/
 Dependencies point inward: presentation -> domain <- data. Pages never touch
 `ApiClient` or JSON; they talk to cubits.
 
+## Accounts
+
+`AccountCubit` talks to an `AuthGateway`. `RestAuthGateway` uses the `/auth/*`
+endpoints of the app's API, `SupabaseAuthGateway` uses Supabase Auth.
+`AppServices` picks one from the build configuration.
+
 ## Connecting a real backend
 
 Every repository speaks REST through `ApiClient`. By default `MockServer` answers

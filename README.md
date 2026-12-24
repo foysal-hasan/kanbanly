@@ -80,6 +80,20 @@ flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=https://api.
 
 Each collection needs `GET`, `POST`, `PUT /:id` and `DELETE /:id`. Sign-in uses `/auth/*`. The user's `id` must match a member `id`; the app adds the member when it is missing.
 
+## Sign in with Supabase
+
+Accounts can use a Supabase project instead of the demo login:
+
+```
+flutter run --dart-define=SUPABASE_URL=https://<project>.supabase.co --dart-define=SUPABASE_KEY=<publishable key>
+```
+
+1. Create a project and keep the email provider switched on.
+2. Run `supabase/migrations/20261224000000_delete_account.sql` in the SQL editor. The app needs it to delete accounts.
+3. Use the publishable key only. A secret key must never be part of an app.
+
+Boards stay on the device for now, separate for each account. With `USE_MOCK=false`, your API receives the Supabase access token as a bearer token and must verify it.
+
 ## Testing
 
 ```
@@ -92,6 +106,8 @@ Unit tests cover positions, limits, dependencies, automations, flow metrics, the
 ## Limitations
 
 - The default backend is simulated on the device, so there is no live collaboration.
+- With Supabase, the password reset link opens the site URL of your project; the app has no screen for choosing the new password yet.
+- The session is stored in unencrypted preferences. Use the Keychain and Keystore before a public release.
 - Team members other than you are records, not accounts; no invitations are sent.
 - Inbox items appear inside the app only; push notifications are not wired up.
 - Card numbers and automations are computed by the app. A multi-user backend should own both.
