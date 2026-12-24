@@ -5,6 +5,7 @@ export 'package:equatable/equatable.dart';
 export 'package:flutter_bloc/flutter_bloc.dart';
 export 'package:material_ui/material_ui.dart';
 
+export 'auth.dart';
 export 'config.dart';
 export 'network.dart';
 export 'data.dart';

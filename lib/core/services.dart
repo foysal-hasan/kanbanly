@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth.dart';
 import 'config.dart';
 import 'network.dart';
 import 'tokens.dart';
@@ -11,12 +12,12 @@ class AppServices {
     required this.api,
     required this.preferences,
     required this.namespace,
-    required this.tokens,
+    required this.auth,
   });
 
   final ApiClient api;
   final SharedPreferences preferences;
-  final TokenStore tokens;
+  final AuthGateway auth;
 
   /// Prefix for keys stored in [preferences].
   final String namespace;
@@ -52,14 +53,15 @@ class AppServices {
         latency: latency,
       );
     }
+    final api = ApiClient(
+      dio,
+      cache: AppConfig.useMock
+          ? null
+          : ResponseCache(preferences, '$namespace.cache.'),
+    );
     return AppServices(
-      api: ApiClient(
-        dio,
-        cache: AppConfig.useMock
-            ? null
-            : ResponseCache(preferences, '$namespace.cache.'),
-      ),
-      tokens: tokens,
+      api: api,
+      auth: RestAuthGateway(api: api, tokens: tokens),
       preferences: preferences,
       namespace: namespace,
     );

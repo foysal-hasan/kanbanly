@@ -3,31 +3,9 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'auth.dart';
 import 'network.dart';
 import 'services.dart';
-
-class AccountUser extends Equatable {
-  const AccountUser({
-    required this.id,
-    required this.name,
-    required this.email,
-  });
-
-  factory AccountUser.fromJson(Json json) => AccountUser(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    email: json['email'] as String,
-  );
-
-  final String id;
-  final String name;
-  final String email;
-
-  Json toJson() => {'id': id, 'name': name, 'email': email};
-
-  @override
-  List<Object?> get props => [id, name, email];
-}
 
 class AccountState extends Equatable {
   const AccountState({required this.introSeen, this.user, this.generation = 0});
@@ -47,7 +25,7 @@ class AccountState extends Equatable {
 class AccountCubit extends Cubit<AccountState> {
   AccountCubit(this._services) : super(_restore(_services)) {
     _services.api.onUnauthorized = () async {
-      if (_services.tokens.read() != null) await signOut();
+      if (_services.auth.hasSession) await signOut();
     };
   }
 
@@ -78,31 +56,22 @@ class AccountCubit extends Cubit<AccountState> {
     await _services.preferences.setBool(introKey(_services.namespace), true);
   }
 
-  Future<void> signIn(String email, String password) => _authenticate(
-    '/auth/login',
-    {'email': email.trim().toLowerCase(), 'password': password},
-  );
+  Future<void> signIn(String email, String password) async =>
+      _store(await _services.auth.signIn(_normalize(email), password));
 
-  Future<void> signUp(String name, String email, String password) =>
-      _authenticate('/auth/register', {
-        'name': name.trim(),
-        'email': email.trim().toLowerCase(),
-        'password': password,
-      });
+  Future<void> signUp(String name, String email, String password) async =>
+      _store(
+        await _services.auth.signUp(name.trim(), _normalize(email), password),
+      );
 
   Future<void> requestPasswordReset(String email) =>
-      _services.api.post('/auth/forgot', {'email': email.trim().toLowerCase()});
+      _services.auth.requestPasswordReset(_normalize(email));
 
-  Future<void> updateName(String name) async {
-    final json = await _services.api.patch('/auth/me', {
-      'id': state.user!.id,
-      'name': name.trim(),
-    });
-    await _store(AccountUser.fromJson(json));
-  }
+  Future<void> updateName(String name) async =>
+      _store(await _services.auth.updateName(state.user!, name.trim()));
 
   Future<void> signOut() async {
-    await _services.tokens.clear();
+    await _services.auth.signOut();
     await _services.preferences.remove(userKey(_services.namespace));
     if (isClosed) return;
     emit(
@@ -114,7 +83,7 @@ class AccountCubit extends Cubit<AccountState> {
   }
 
   Future<void> deleteAccount() async {
-    await _services.api.delete('/auth/me');
+    await _services.auth.deleteAccount();
     await signOut();
   }
 
@@ -135,11 +104,7 @@ class AccountCubit extends Cubit<AccountState> {
     '  ',
   ).convert(await _services.api.get('/export'));
 
-  Future<void> _authenticate(String path, Json body) async {
-    final json = await _services.api.post(path, body);
-    await _services.tokens.write(json['token'] as String);
-    await _store(AccountUser.fromJson(json['user'] as Json));
-  }
+  static String _normalize(String email) => email.trim().toLowerCase();
 
   Future<void> _store(AccountUser user) async {
     await _services.preferences.setString(
