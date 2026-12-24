@@ -225,3 +225,41 @@ class SupabaseAuthGateway implements AuthGateway {
     }, statusCode: response.statusCode);
   }
 }
+
+/// Adds the current access token to requests sent to the app's own API.
+class SupabaseTokenInterceptor extends Interceptor {
+  SupabaseTokenInterceptor(this._auth);
+
+  final SupabaseAuthGateway _auth;
+
+  @override
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    final String? token;
+    try {
+      token = await _auth.accessToken();
+    } on AppFailure {
+      // Reported as a lost connection so that lists fall back to their cache.
+      return handler.reject(
+        DioException.connectionError(
+          requestOptions: options,
+          reason: 'The session could not be renewed',
+        ),
+      );
+    }
+    if (token == null) {
+      // Same outcome as a rejected token: ApiClient signs the user out.
+      return handler.reject(
+        DioException.badResponse(
+          statusCode: 401,
+          requestOptions: options,
+          response: Response(requestOptions: options, statusCode: 401),
+        ),
+      );
+    }
+    options.headers['Authorization'] = 'Bearer $token';
+    handler.next(options);
+  }
+}

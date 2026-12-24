@@ -8,4 +8,12 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: 'https://api.example.com/v1',
   );
+
+  /// Project URL and publishable key. Accounts use Supabase when both are set.
+  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const supabaseKey = String.fromEnvironment('SUPABASE_KEY');
+  static const useSupabase = supabaseUrl != '' && supabaseKey != '';
+
+  /// Whether the built-in demo account can sign in.
+  static const hasDemoAccount = useMock && !useSupabase;
 }

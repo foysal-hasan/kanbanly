@@ -344,10 +344,10 @@ class SignInPage extends StatefulWidget {
 
 class _SignInPageState extends State<SignInPage> {
   final _email = TextEditingController(
-    text: AppConfig.useMock ? DemoAccount.email : null,
+    text: AppConfig.hasDemoAccount ? DemoAccount.email : null,
   );
   final _password = TextEditingController(
-    text: AppConfig.useMock ? DemoAccount.password : null,
+    text: AppConfig.hasDemoAccount ? DemoAccount.password : null,
   );
 
   @override
@@ -362,7 +362,7 @@ class _SignInPageState extends State<SignInPage> {
     body: _AuthForm(
       artwork: widget.artwork,
       headline: 'Welcome back',
-      message: AppConfig.useMock
+      message: AppConfig.hasDemoAccount
           ? 'A demo account is filled in for you.'
           : 'Sign in to ${widget.title}.',
       submitLabel: 'Sign in',
@@ -464,7 +464,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         context
           ..pop<void>()
           ..toast(
-            AppConfig.useMock
+            AppConfig.hasDemoAccount
                 ? 'Demo mode: no email is sent'
                 : 'Check your inbox for the link',
           );

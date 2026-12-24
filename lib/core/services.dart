@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth.dart';
 import 'config.dart';
 import 'network.dart';
+import 'supabase_auth.dart';
 import 'tokens.dart';
 
 /// Infrastructure created once at startup.
@@ -28,23 +29,33 @@ class AppServices {
     Duration latency = const Duration(milliseconds: 350),
   }) async {
     final preferences = await SharedPreferences.getInstance();
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: AppConfig.baseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 15),
-      ),
-    )..transformer = SyncTransformer();
+    final dio = _dio(AppConfig.baseUrl);
     final tokens = PreferencesTokenStore(preferences, '$namespace.token');
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          final token = tokens.read();
-          if (token != null) options.headers['Authorization'] = 'Bearer $token';
-          handler.next(options);
-        },
-      ),
-    );
+    final supabase = AppConfig.useSupabase
+        ? SupabaseAuthGateway(
+            dio: _dio(AppConfig.supabaseUrl)
+              ..options.headers['apikey'] = AppConfig.supabaseKey,
+            store: PreferencesTokenStore(preferences, '$namespace.supabase'),
+          )
+        : null;
+    if (supabase != null && !AppConfig.useMock) {
+      dio.interceptors.add(SupabaseTokenInterceptor(supabase));
+    } else {
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            // The mock server keeps separate records for each account id.
+            final token = supabase == null
+                ? tokens.read()
+                : 'mock.${supabase.userId}';
+            if (token != null) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+            handler.next(options);
+          },
+        ),
+      );
+    }
     if (AppConfig.useMock) {
       dio.httpClientAdapter = MockServer(
         namespace: namespace,
@@ -61,9 +72,17 @@ class AppServices {
     );
     return AppServices(
       api: api,
-      auth: RestAuthGateway(api: api, tokens: tokens),
+      auth: supabase ?? RestAuthGateway(api: api, tokens: tokens),
       preferences: preferences,
       namespace: namespace,
     );
   }
+
+  static Dio _dio(String baseUrl) => Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  )..transformer = SyncTransformer();
 }

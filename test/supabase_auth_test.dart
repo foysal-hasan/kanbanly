@@ -179,4 +179,61 @@ void main() {
 
     expect(server.requests.last.path, '/rest/v1/rpc/delete_account');
   });
+
+  group('requests to the app API', () {
+    late _FakeSupabase backend;
+    late ApiClient api;
+    late int signOuts;
+
+    setUp(() async {
+      await auth.signIn('sam@example.com', 'password1');
+      backend = _FakeSupabase()..respond = (_) => (200, <Object?>[]);
+      signOuts = 0;
+      api = ApiClient(
+        Dio(BaseOptions(baseUrl: 'https://api.kanbanly.test'))
+          ..httpClientAdapter = backend
+          ..interceptors.add(SupabaseTokenInterceptor(auth)),
+      )..onUnauthorized = () async => signOuts++;
+    });
+
+    test('carry a renewed token', () async {
+      now = now.add(const Duration(hours: 1));
+      server.respond = (_) => (200, _session('2'));
+
+      await api.getList('/boards');
+
+      expect(
+        backend.requests.single.headers['Authorization'],
+        'Bearer access-2',
+      );
+    });
+
+    test('sign the user out when the session cannot be renewed', () async {
+      now = now.add(const Duration(hours: 1));
+      server.respond = (_) => (400, null);
+
+      await expectLater(api.getList('/boards'), throwsA(isA<AppFailure>()));
+
+      expect(signOuts, 1);
+      expect(backend.requests, isEmpty);
+    });
+
+    test('keep the session when renewal fails offline', () async {
+      now = now.add(const Duration(hours: 1));
+      server.respond = (request) => throw DioException.connectionError(
+        requestOptions: request,
+        reason: 'offline',
+      );
+
+      await expectLater(
+        api.getList('/boards'),
+        throwsA(
+          isA<AppFailure>().having((f) => f.isOffline, 'isOffline', isTrue),
+        ),
+      );
+
+      expect(signOuts, 0);
+      expect(auth.hasSession, isTrue);
+    });
+  });
 }

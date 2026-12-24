@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'auth.dart';
+import 'config.dart';
 import 'network.dart';
 import 'services.dart';
 
@@ -39,7 +40,7 @@ class AccountCubit extends Cubit<AccountState> {
     return AccountState(
       introSeen:
           services.preferences.getBool(introKey(services.namespace)) ?? false,
-      user: stored == null
+      user: stored == null || !services.auth.hasSession
           ? null
           : AccountUser.fromJson(jsonDecode(stored) as Json),
     );
@@ -84,6 +85,8 @@ class AccountCubit extends Cubit<AccountState> {
 
   Future<void> deleteAccount() async {
     await _services.auth.deleteAccount();
+    // Boards still live in the mock server, which must forget this user too.
+    if (AppConfig.useMock) await _services.api.post('/demo/reset', const {});
     await signOut();
   }
 
