@@ -12,6 +12,7 @@ export 'data.dart';
 export 'services.dart';
 export 'tokens.dart';
 export 'session.dart';
+export 'supabase_auth.dart';
 export 'validators.dart';
 export 'format.dart';
 export 'theme.dart';
